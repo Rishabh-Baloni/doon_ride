@@ -1,8 +1,7 @@
 "use client";
-import React from "react";
+import React, {useState} from "react";
 import RequestForm from "./RequestForm";
 import MapComponent from "./MapComponent";
-import {useState} from "react";
 
 export default function ParentRequestComponent() {
   const [searchOriginLatitude, setSearchOriginLatitude] = useState(null);
@@ -11,9 +10,10 @@ export default function ParentRequestComponent() {
     useState(null);
   const [searchDestinationLongitude, setSearchDestinationLongitude] =
     useState(null);
+
   return (
-    <div className="flex">
-      <div className="w-1/5">
+    <div className="flex flex-col lg:flex-row">
+      <div className="w-full lg:w-1/4 p-4">
         <RequestForm
           searchOriginLatitude={searchOriginLatitude}
           searchOriginLongitude={searchOriginLongitude}
@@ -25,7 +25,7 @@ export default function ParentRequestComponent() {
           setSearchDestinationLongitude={setSearchDestinationLongitude}
         />
       </div>
-      <div className="w-4/5">
+      <div className="w-full lg:w-3/4 p-4">
         <MapComponent
           searchOriginLatitude={searchOriginLatitude}
           searchOriginLongitude={searchOriginLongitude}
@@ -36,7 +36,6 @@ export default function ParentRequestComponent() {
           setSearchDestinationLatitude={setSearchDestinationLatitude}
           setSearchDestinationLongitude={setSearchDestinationLongitude}
         />
-        ;
       </div>
     </div>
   );

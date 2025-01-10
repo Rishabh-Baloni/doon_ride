@@ -1,93 +1,91 @@
 "use client";
 import usePlacesAutocomplete, {
-    getGeocode,
-    getLatLng,
+  getGeocode,
+  getLatLng,
 } from "use-places-autocomplete";
 import useOnclickOutside from "react-cool-onclickoutside";
-import { useState, useEffect } from "react";
+import {useState, useEffect} from "react";
 
 export default function PlaceSearchDestination(props) {
-    const {
-        ready,
-        value,
-        suggestions: { status, data },
-        setValue,
-        clearSuggestions,
-    } = usePlacesAutocomplete({
-        requestOptions: {
-            /* Define search scope here */
-            // componentRestrictions: { country: "in" },
-            locationRestriction: {
-                east: 78.11257408838863, //longitude of eastern boundary
-                north: 30.408640584274725, //latitude of northern boundary
-                south: 30.24061088387286, //latitude of southern boundary
-                west: 77.91482018697572 //longitude of western boundary 
-            }
-        },
-        debounce: 300,
-    });
-    const ref = useOnclickOutside(() => {
-        // When the user clicks outside of the component, we can dismiss
-        // the searched suggestions by calling this method
-        clearSuggestions();
-    });
+  const {
+    ready,
+    value,
+    suggestions: {status, data},
+    setValue,
+    clearSuggestions,
+  } = usePlacesAutocomplete({
+    requestOptions: {
+      locationRestriction: {
+        east: 78.11257408838863,
+        north: 30.408640584274725,
+        south: 30.24061088387286,
+        west: 77.91482018697572,
+      },
+    },
+    debounce: 300,
+  });
 
-    const handleInput = (e) => {
-        // Update the keyword of the input element
-        setValue(e.target.value);
+  const ref = useOnclickOutside(() => {
+    clearSuggestions();
+  });
+
+  const handleInput = e => {
+    setValue(e.target.value);
+  };
+
+  const handleSelect =
+    ({description}) =>
+    () => {
+      setValue(description, false);
+      clearSuggestions();
+
+      getGeocode({address: description}).then(results => {
+        const {lat, lng} = getLatLng(results[0]);
+        props.setSearchDestinationLatitude(lat);
+        props.setSearchDestinationLongitude(lng);
+      });
     };
 
-    const handleSelect =
-        ({ description }) =>
-            () => {
-                // When the user selects a place, we can replace the keyword without request data from API
-                // by setting the second parameter to "false"
-                setValue(description, false);
-                clearSuggestions();
+  useEffect(() => {
+    if (props.searchDestinationLatitude && props.searchDestinationLongitude) {
+      console.log(
+        `Retrieved ${props.searchDestinationLatitude} and ${props.searchDestinationLongitude}`
+      );
+    }
+  }, [props.searchDestinationLatitude, props.searchDestinationLongitude]);
 
-                // Get latitude and longitude via utility functions
-                getGeocode({ address: description }).then((results) => {
-                    const { lat, lng } = getLatLng(results[0]);
-                    // console.log("📍 Coordinates: ", { lat, lng });
-                    props.setSearchDestinationLatitude(lat);
-                    props.setSearchDestinationLongitude(lng);
-                });
-            };
+  const renderSuggestions = () =>
+    data.map(suggestion => {
+      const {
+        place_id,
+        structured_formatting: {main_text, secondary_text},
+      } = suggestion;
 
-            useEffect(() => {
-                if (props.searchDestinationLatitude && props.searchDestinationLatitude){
-                    console.log(
-                        `Retrieved ${props.searchDestinationLatitude} and ${props.searchDestinationLongitude}`
-                    );
-                }
+      return (
+        <li
+          className="bg-white shadow-md hover:shadow-lg my-2 cursor-pointer p-4 rounded-lg border border-gray-200 hover:border-gray-300 transition-all duration-300"
+          key={place_id}
+          onClick={handleSelect(suggestion)}>
+          <strong className="text-gray-800">{main_text}</strong>
+          <small className="text-gray-500">{secondary_text}</small>
+        </li>
+      );
+    });
 
-            }, [props.searchDestinationLatitude, props.searchDestinationLongitude]);
-
-    const renderSuggestions = () =>
-        data.map((suggestion) => {
-            const {
-                place_id,
-                structured_formatting: { main_text, secondary_text },
-            } = suggestion;
-
-            return (
-                <li className="bg-blue-100 my-2 cursor-pointer" key={place_id} onClick={handleSelect(suggestion)}>
-                    <strong>{main_text}</strong> <small>{secondary_text}</small>
-                </li>
-            );
-        });
-
-    return (
-        <div ref={ref}>
-            <input
-                value={value}
-                onChange={handleInput}
-                disabled={!ready}
-                className='w-full bg-black my-2 h-10 rounded-xl text-white font-bold p-2'
-                placeholder='Your destination?'
-            />
-            {/* We can use the "status" to decide whether we should display the dropdown or not */}
-            {status === "OK" && <ul>{renderSuggestions()}</ul>}
-        </div>
-    );
-};
+  return (
+    <div ref={ref} className="relative">
+      <input
+        value={value}
+        onChange={handleInput}
+        disabled={!ready}
+        className="w-full bg-white my-2 h-12 rounded-xl text-gray-700 font-medium p-4 shadow-md border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-600 transition-all duration-300"
+        placeholder="Your destination?"
+      />
+      {status === "OK" && (
+        <ul className="absolute w-full mt-1 bg-white shadow-xl max-h-60 overflow-y-auto z-10 rounded-lg border border-gray-200">
+          {renderSuggestions()}
+        </ul>
+      )}
+    </div>
+  );
+}

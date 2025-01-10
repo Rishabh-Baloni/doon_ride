@@ -27,13 +27,13 @@ export default function MapComponent(props) {
     lat: 30.324296963966447,
     lng: 78.04179036296128,
   };
+
   const {isLoaded} = useJsApiLoader({
     googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,
   });
 
   const mapRef = useRef(null);
 
-  // State for info window visibility
   const [isInfoWindowOpen, setIsInfoWindowOpen] = useState(false);
 
   function panToUserOrigin() {
@@ -54,7 +54,6 @@ export default function MapComponent(props) {
     }
   }, [props.searchOriginLatitude, props.searchOriginLongitude]);
 
-  // Directions data
   const [directionsData, setDirectionsData] = useState(null);
 
   useEffect(() => {
@@ -64,7 +63,6 @@ export default function MapComponent(props) {
       props.searchDestinationLatitude !== null &&
       props.searchDestinationLongitude
     ) {
-      // Using the directions API
       const requestOrigin = {
         lat: props.searchOriginLatitude,
         lng: props.searchOriginLongitude,
@@ -94,35 +92,37 @@ export default function MapComponent(props) {
   ]);
 
   return isLoaded ? (
-    <GoogleMap
-      mapContainerStyle={containerStyle}
-      options={options}
-      center={center}
-      zoom={13}
-      onClick={() => setIsInfoWindowOpen(false)} // Close info window on map click
-      onLoad={map => (mapRef.current = map)}>
-      {/* Child components, such as markers, info windows, etc. */}
-      {props.searchOriginLatitude !== null &&
-        props.searchOriginLongitude !== null && (
-          <MarkerF
-            position={{
-              lat: props.searchOriginLatitude,
-              lng: props.searchOriginLongitude,
+    <div className="relative">
+      <GoogleMap
+        mapContainerStyle={containerStyle}
+        options={options}
+        center={center}
+        zoom={13}
+        onClick={() => setIsInfoWindowOpen(false)}
+        onLoad={map => (mapRef.current = map)}>
+        {props.searchOriginLatitude !== null &&
+          props.searchOriginLongitude !== null && (
+            <MarkerF
+              position={{
+                lat: props.searchOriginLatitude,
+                lng: props.searchOriginLongitude,
+              }}
+            />
+          )}
+
+        {directionsData && (
+          <DirectionsRenderer
+            directions={directionsData}
+            options={{
+              polylineOptions: {strokeColor: "red", strokeWeight: 4},
             }}
           />
         )}
-
-      {/* Direction renderer */}
-      {directionsData && (
-        <DirectionsRenderer
-          directions={directionsData}
-          options={{
-            polylineOptions: {strokeColor: "red", strokeWeight: 4},
-          }}
-        />
-      )}
-    </GoogleMap>
+      </GoogleMap>
+    </div>
   ) : (
-    <></>
+    <div className="w-full h-full flex justify-center items-center text-xl font-semibold text-gray-500">
+      Loading map...
+    </div>
   );
 }

@@ -328,15 +328,15 @@ export default function DetailMapComponent(props) {
 
         <></>
       </GoogleMap>
-      <div className="flex space-x-2 items-center absolute top-1 left-5 w-1/2 h-10 ">
+      <div className="flex space-x-2 items-center absolute top-4 left-5 w-1/3 h-12">
         <input
-          placeholder="enter radius (meters)"
+          placeholder="Enter radius (meters)"
           type="number"
-          className="w-1/2 h-full p-2 bg-black text-white"
+          className="w-full h-full p-3 bg-white text-gray-800 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           value={radiusValue}
           onChange={e => setRadiusValue(e.target.value)}
         />
-        <button className="bg-blue-500 px-4 py-2 text-white font-bold rounded-full">
+        <button className="bg-gradient-to-r from-blue-500 to-blue-700 px-5 py-2 text-white font-semibold rounded-lg shadow-md hover:from-blue-600 hover:to-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
           {nearbyDrivers.length} drivers
         </button>
       </div>
