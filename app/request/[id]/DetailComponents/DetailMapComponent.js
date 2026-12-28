@@ -1,347 +1,206 @@
 "use client";
-import React, {useEffect} from "react";
+import React, {useEffect, useState} from "react";
 import {
   GoogleMap,
-  useJsApiLoader,
   MarkerF,
   InfoWindowF,
   DirectionsRenderer,
   PolylineF,
 } from "@react-google-maps/api";
-import {useState, useRef} from "react";
-import {supabase} from "@/lib/supabase";
 import StarRating from "./StarRating";
-import polyline from "@mapbox/polyline";
+import Notice from "@/app/RootComponents/Notice";
+import {supabase} from "@/lib/supabase";
+import {parsePoint} from "@/lib/point";
+import {
+  DEHRADUN_CENTER,
+  MAP_OPTIONS,
+  MAP_STYLE,
+  getDrivingRoute,
+  useGoogleMaps,
+} from "@/lib/googleMaps";
 
-export default function DetailMapComponent(props) {
-  const containerStyle = {
-    width: "100%",
-    height: "90vh",
-  };
+const CAR_ICON = {
+  url: "/assets/car.png",
+  scaledSize: {width: 50, height: 50},
+};
 
-  const options = {
-    mapId: "c8cd0216ebb4151e",
-    mapTypeControl: false,
-    zoomControl: false,
-    fullscreenControl: false,
-    clickableIcons: false,
-    scrollwheel: true,
-    streetViewControl: false,
-  };
+export default function DetailMapComponent({requestId, origin, destination}) {
+  const {isLoaded, loadError} = useGoogleMaps();
+  const [radius, setRadius] = useState("5000");
+  const [drivers, setDrivers] = useState([]);
+  const [driversFailed, setDriversFailed] = useState(false);
+  const [tripRoute, setTripRoute] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  // Route from the selected driver: {path, distance, duration} or {failed}
+  const [driverRoute, setDriverRoute] = useState(null);
 
-  const center = {
-    lat: 30.324296963966447,
-    lng: 78.04179036296128,
-  };
-  const {isLoaded} = useJsApiLoader({
-    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,
-  });
+  // The parent passes new point objects on every render, so effects below
+  // depend on these numbers instead.
+  const {lat: originLat, lng: originLng} = origin;
+  const {lat: destinationLat, lng: destinationLng} = destination;
 
-  const mapRef = useRef(null);
+  const selected = drivers.find(driver => driver.id === selectedId);
 
+  // Nearby drivers, looked up again when the radius changes
   useEffect(() => {
-    if (props.singleRequestData) {
-      console.log(props.singleRequestData);
-    }
-  }, [props.singleRequestData]);
+    const radiusMeters = Number(radius);
+    if (!(radiusMeters > 0)) return;
 
-  const matchOrigin = props.singleRequestData[0].origin.match(
-    /POINT\(([^ ]+) ([^ ]+)\)/
-  );
-  const matchDestination = props.singleRequestData[0].destination.match(
-    /POINT\(([^ ]+) ([^ ]+)\)/
-  );
-
-  const originLatitude = parseFloat(matchOrigin[2]);
-  const originLongitude = parseFloat(matchOrigin[1]);
-
-  const destinationLatitude = parseFloat(matchDestination[2]);
-  const destinationLongitude = parseFloat(matchDestination[1]);
-
-  // Clicked marker
-  const [clickedMarker, setClickedMarker] = useState(null);
-
-  // INput data
-  const [radiusValue, setRadiusValue] = useState(5000);
-  // Drivers data
-  const [nearbyDrivers, setNearbyDrivers] = useState([]);
-
-  // Directions data
-  const [directionsData, setDirectionsData] = useState(null);
-  const [directionsDriver, setDirectionsDriver] = useState(null);
-  const [clickedMarkerCoordinates, setClickedMarkerCoordinates] =
-    useState(null);
-  const [driverPolyline, setDriverPolyline] = useState(null);
-  const [driverDistance, setDriverDistance] = useState(null);
-  const [driverDuration, setDriverDuration] = useState(null);
-
-  // Request directions
-  useEffect(() => {
-    if (
-      originLatitude !== null &&
-      originLongitude !== null &&
-      destinationLatitude !== null &&
-      destinationLongitude
-    ) {
-      // Using the directions API
-      const requestOrigin = {
-        lat: originLatitude,
-        lng: originLongitude,
-      };
-      const requestDestination = {
-        lat: destinationLatitude,
-        lng: destinationLongitude,
-      };
-      const directionService = new window.google.maps.DirectionsService();
-      directionService.route(
-        {
-          origin: requestOrigin,
-          destination: requestDestination,
-          travelMode: window.google.maps.TravelMode.DRIVING,
-        },
-        result => {
-          console.log(result);
-          setDirectionsData(result);
-        }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const {data, error} = await supabase.rpc("get_nearby_drivers", {
+        request_id: requestId,
+        radius_meters: radiusMeters,
+      });
+      if (cancelled) return;
+      if (error) console.error(error);
+      setDriversFailed(Boolean(error));
+      setDrivers(
+        (data ?? [])
+          .map(driver => ({
+            ...driver,
+            position: parsePoint(driver.driver_position),
+          }))
+          .filter(driver => driver.position)
       );
-    }
-  }, [
-    originLatitude,
-    originLongitude,
-    destinationLatitude,
-    destinationLongitude,
-  ]);
-  // Drivers directions
-  useEffect(() => {
-    if (
-      originLatitude !== null &&
-      originLongitude !== null &&
-      clickedMarkerCoordinates
-    ) {
-      // Using the directions API
-      const requestOrigin = {
-        lat: originLatitude,
-        lng: originLongitude,
-      };
-      const driverPosition = {
-        lat: clickedMarkerCoordinates.lat,
-        lng: clickedMarkerCoordinates.lng,
-      };
-      const directionService = new window.google.maps.DirectionsService();
-      directionService.route(
-        {
-          origin: requestOrigin,
-          destination: driverPosition,
-          travelMode: window.google.maps.TravelMode.DRIVING,
-        },
-        result => {
-          console.log(result);
-          setDirectionsDriver(result);
-          setDriverPolyline(
-            polyline.decode(result.routes[0].overview_polyline)
-          );
-          setDriverDistance(result.routes[0].legs[0].distance.text);
-          setDriverDuration(result.routes[0].legs[0].duration.text);
-        }
-      );
-    }
-  }, [originLatitude, originLongitude, clickedMarkerCoordinates]);
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [requestId, radius]);
 
-  // Function to convert to array of objects
-  function convertToArrayOfObjects(arrayOfArrays) {
-    const coordinates = arrayOfArrays.map(coord => {
-      return {lat: coord[0], lng: coord[1]};
-    });
-    return coordinates;
+  // Route for the trip
+  useEffect(() => {
+    if (!isLoaded) return;
+    let cancelled = false;
+    getDrivingRoute(
+      {lat: originLat, lng: originLng},
+      {lat: destinationLat, lng: destinationLng}
+    )
+      .then(result => !cancelled && setTripRoute(result))
+      .catch(error => console.error(error)); // the two markers still show
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, originLat, originLng, destinationLat, destinationLng]);
+
+  // Route from the selected driver to the pick-up point
+  const driverLat = selected?.position.lat;
+  const driverLng = selected?.position.lng;
+  useEffect(() => {
+    setDriverRoute(null);
+    if (!isLoaded || driverLat === undefined) return;
+    let cancelled = false;
+    getDrivingRoute(
+      {lat: driverLat, lng: driverLng},
+      {lat: originLat, lng: originLng}
+    )
+      .then(({routes: [route]}) => {
+        if (cancelled) return;
+        setDriverRoute({
+          path: route.overview_path,
+          distance: route.legs[0].distance.text,
+          duration: route.legs[0].duration.text,
+        });
+      })
+      .catch(error => {
+        console.error(error);
+        if (!cancelled) setDriverRoute({failed: true});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, driverLat, driverLng, originLat, originLng]);
+
+  if (loadError) {
+    return (
+      <Notice>
+        Google Maps couldn&apos;t load. Check your connection and refresh.
+      </Notice>
+    );
+  }
+  if (!isLoaded) {
+    return <p className="p-8 text-center text-gray-500">Loading map...</p>;
   }
 
-  const [convertedPolyline, setConvertedPolyline] = useState(null);
-
-  // Viewing the overview polyline
-  useEffect(() => {
-    if (driverPolyline) {
-      setConvertedPolyline(convertToArrayOfObjects(driverPolyline));
-    }
-  }, [driverPolyline]);
-
-  // Function to extract coordinates
-  const extractCoordinates = str => {
-    const regex = /POINT\((-?\d+\.\d+)\s(-?\d+\.\d+)\)/;
-    const matches = str.match(regex);
-
-    if (matches && matches.length === 3) {
-      const [, coordTwo, coordOne] = matches;
-      return {
-        coordTwo: parseFloat(coordTwo),
-        coordOne: parseFloat(coordOne),
-      };
-    }
-    return null;
-  };
-
-  // car icon
-  const carIcon = {
-    url: "/assets/car.png",
-    scaledSize: {width: 50, height: 50},
-  };
-
-  // Get nearby drivers
-  useEffect(() => {
-    if (props.requestId && radiusValue !== "") {
-      async function getNearbyDrivers() {
-        try {
-          const {data, error} = await supabase.rpc("get_nearby_drivers", {
-            request_id: props.requestId,
-            radius_meters: radiusValue,
-          });
-
-          if (error) {
-            throw new Error(error.message);
-          } else {
-            // return data;
-            console.log(data);
-            setNearbyDrivers(data);
-          }
-        } catch (error) {
-          throw new Error(error.message);
-        }
-      }
-      getNearbyDrivers();
-    }
-  }, [props.requestId, radiusValue]);
-
-  // Handling marker click
-  function handleClickedMarker(id, coords) {
-    if (id === clickedMarker) {
-      return; // do nothing
-    } else {
-      setClickedMarker(id);
-      setClickedMarkerCoordinates(coords);
-    }
-  }
-
-  return isLoaded ? (
-    <div className="relative">
-      <GoogleMap
-        mapContainerStyle={containerStyle}
-        options={options}
-        center={center}
-        zoom={13}
-        onClick={() => setClickedMarker(false)}
-        onLoad={map => (mapRef.current = map)}>
-        {/* Child components, such as markers, info windows, etc. */}
-        {/* Origin marker */}
-        {originLatitude !== null && originLongitude !== null && (
-          <MarkerF
-            position={{
-              lat: originLatitude,
-              lng: originLongitude,
-            }}
-          />
-        )}
-        {/* destination marker */}
-        {destinationLatitude !== null && destinationLongitude !== null && (
-          <MarkerF
-            position={{
-              lat: destinationLatitude,
-              lng: destinationLongitude,
-            }}
-          />
-        )}
-
-        {/* Direction renderer for request */}
-        {directionsData && (
-          <DirectionsRenderer
-            directions={directionsData}
-            options={{
-              polylineOptions: {strokeColor: "red", strokeWeight: 4},
-            }}
-          />
-        )}
-        {/* Direction renderer for drivers */}
-        {/* {directionsDriver && (
-					<DirectionsRenderer
-						directions={directionsDriver}
-						options={{
-							polylineOptions: { strokeColor: "blue", strokeWeight: 5 },
-						}}
-					/>
-				)} */}
-        <PolylineF
-          path={convertedPolyline}
-          options={{
-            strokeColor: "blue",
-            strokeWeight: 10,
-          }}
-        />
-
-        {/* Displaying the drivers as markers */}
-        {nearbyDrivers.map(driver => {
-          const coordinates = extractCoordinates(driver.driver_position);
-          return (
-            <MarkerF
-              key={driver.id}
-              position={{
-                lat: coordinates.coordOne,
-                lng: coordinates.coordTwo,
-              }}
-              icon={carIcon}
-              onClick={() =>
-                handleClickedMarker(driver.id, {
-                  lat: coordinates.coordOne,
-                  lng: coordinates.coordTwo,
-                })
-              }>
-              {clickedMarker === driver.id ? (
-                <InfoWindowF
-                  position={{
-                    lat: coordinates.coordOne,
-                    lng: coordinates.coordTwo,
-                  }}>
-                  <div className="w-80 p-2">
-                    <div className="flex items-center mb-2 space-x-5">
-                      <img
-                        src="https://images.unsplash.com/photo-1696928634052-41aa345ef686?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80"
-                        className="w-14 h-14 rounded-full"
-                      />
-                      <div>
-                        <h3 className="text-xl font-bold">
-                          {driver.driver_username}
-                        </h3>
-                        <p>{driver.driver_rating}</p>
-                        <StarRating rating={driver.driver_rating} />
-                      </div>
-                    </div>
-                    <p>
-                      <span className="font-bold">{driverDistance}</span> away
-                    </p>
-                    <p>
-                      Will be here in{" "}
-                      <span className="font-bold">{driverDuration} </span>
-                    </p>
-                  </div>
-                </InfoWindowF>
-              ) : null}
-            </MarkerF>
-          );
-        })}
-
-        <></>
-      </GoogleMap>
-      <div className="flex space-x-2 items-center absolute top-4 left-5 w-1/3 h-12">
+  return (
+    <div className="flex flex-col gap-3">
+      {driversFailed && (
+        <Notice>Nearby drivers can&apos;t be loaded right now.</Notice>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="font-medium text-gray-700" htmlFor="radius">
+          Search within (metres)
+        </label>
         <input
-          placeholder="Enter radius (meters)"
+          id="radius"
           type="number"
-          className="w-full h-full p-3 bg-white text-gray-800 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          value={radiusValue}
-          onChange={e => setRadiusValue(e.target.value)}
+          min="1"
+          step="500"
+          className="w-32 h-11 px-3 bg-white text-gray-800 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          value={radius}
+          onChange={event => setRadius(event.target.value)}
         />
-        <button className="bg-gradient-to-r from-blue-500 to-blue-700 px-5 py-2 text-white font-semibold rounded-lg shadow-md hover:from-blue-600 hover:to-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
-          {nearbyDrivers.length} drivers
-        </button>
+        <span className="font-semibold text-gray-800">
+          {drivers.length} {drivers.length === 1 ? "driver" : "drivers"} nearby
+        </span>
       </div>
+
+      <GoogleMap
+        mapContainerStyle={MAP_STYLE}
+        options={MAP_OPTIONS}
+        center={DEHRADUN_CENTER}
+        zoom={13}
+        onClick={() => setSelectedId(null)}>
+        {/* The drawn route has its own markers */}
+        {!tripRoute && <MarkerF position={origin} />}
+        {!tripRoute && <MarkerF position={destination} />}
+        {tripRoute && (
+          <DirectionsRenderer
+            directions={tripRoute}
+            options={{polylineOptions: {strokeColor: "red", strokeWeight: 4}}}
+          />
+        )}
+        {driverRoute?.path && (
+          <PolylineF
+            path={driverRoute.path}
+            options={{strokeColor: "blue", strokeWeight: 6}}
+          />
+        )}
+
+        {drivers.map(driver => (
+          <MarkerF
+            key={driver.id}
+            position={driver.position}
+            icon={CAR_ICON}
+            title={driver.driver_username}
+            onClick={() => setSelectedId(driver.id)}
+          />
+        ))}
+
+        {selected && (
+          <InfoWindowF
+            position={selected.position}
+            onCloseClick={() => setSelectedId(null)}>
+            <div className="w-56 p-1 text-gray-800">
+              <h3 className="text-xl font-bold">{selected.driver_username}</h3>
+              <div className="flex items-center gap-2 mb-2">
+                <span>{selected.driver_rating}</span>
+                <StarRating rating={selected.driver_rating} />
+              </div>
+              {!driverRoute && <p>Working out the distance...</p>}
+              {driverRoute?.failed && <p>Couldn&apos;t work out the distance.</p>}
+              {driverRoute?.path && (
+                <p>
+                  <strong>{driverRoute.distance}</strong> away, about{" "}
+                  <strong>{driverRoute.duration}</strong>
+                </p>
+              )}
+            </div>
+          </InfoWindowF>
+        )}
+      </GoogleMap>
     </div>
-  ) : (
-    <></>
   );
 }

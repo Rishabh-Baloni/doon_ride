@@ -1,51 +1,47 @@
 import React from "react";
+import Link from "next/link";
 import DetailMapComponent from "./DetailMapComponent";
+import Notice from "@/app/RootComponents/Notice";
 import {supabase} from "@/lib/supabase";
+import {parsePoint} from "@/lib/point";
 
-// Get single request
-async function getSingleRequest(id) {
-  try {
-    const {data, error} = await supabase.rpc("get_request_by_id", {
-      request_id: id,
-    });
+// Postgres codes for "not a valid ID" and "number too large"
+const BAD_ID_ERRORS = ["22P02", "22003"];
 
-    if (error) {
-      throw new Error(error.message);
-    } else {
-      return data;
-    }
-  } catch (error) {
-    throw new Error(error.message);
+export default async function ParentDetailComponent({requestId}) {
+  const {data, error} = await supabase.rpc("get_request_by_id", {
+    request_id: requestId,
+  });
+
+  // An ID the database can't read is just a trip that doesn't exist
+  if (error && !BAD_ID_ERRORS.includes(error.code)) {
+    console.error(error);
+    return (
+      <Notice>
+        Trip details can&apos;t be loaded right now. Please try again in a
+        minute.
+      </Notice>
+    );
   }
-}
 
-// Get drivers
-async function getDrivers() {
-  try {
-    const {data, error} = await supabase.rpc("fetch_drivers");
-
-    if (error) {
-      throw new Error(error.message);
-    } else {
-      return data;
-    }
-  } catch (error) {
-    throw new Error(error.message);
+  const origin = parsePoint(data?.[0]?.origin);
+  const destination = parsePoint(data?.[0]?.destination);
+  if (!origin || !destination) {
+    return (
+      <Notice>
+        This trip doesn&apos;t exist.{" "}
+        <Link href="/request" className="underline font-semibold">
+          Make a new trip request
+        </Link>
+      </Notice>
+    );
   }
-}
 
-export default async function ParentDetailComponent(props) {
-  const singleRequestData = await getSingleRequest(props.requestId);
-  // const driversData = await getDrivers();
-  // const nearbyDrivers = await getNearbyDrivers(props.requestId, 7000);
-  // console.log(nearbyDrivers);
-  // console.log(nearbyDrivers.length);
-  // console.log(singleRequestData);
   return (
     <DetailMapComponent
-      singleRequestData={singleRequestData}
-      requestId={props.requestId}
-      // nearbyDrivers={nearbyDrivers}
+      requestId={requestId}
+      origin={origin}
+      destination={destination}
     />
   );
 }

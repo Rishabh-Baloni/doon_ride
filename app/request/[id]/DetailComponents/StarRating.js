@@ -1,38 +1,16 @@
 import React from "react";
 
 export default function StarRating({rating}) {
-  const fullStars = Math.floor(rating);
-  const halfStars = rating - fullStars >= 0.5 ? 1 : 0;
-  const emptyStars = 5 - fullStars - halfStars;
-
-  const starIcons = [];
-
-  // Case 1
-  for (let i = 0; i < fullStars; i++) {
-    starIcons.push(
-      <span key={i} className="text-yellow-500">
-        &#9733;
-      </span>
-    );
-  }
-
-  // Case 2
-  if (halfStars) {
-    starIcons.push(
-      <span key="key" className="text-yellow-500">
-        &#9733;
-      </span>
-    );
-  }
-
-  //Case 3
-  for (let i = 0; i < emptyStars; i++) {
-    starIcons.push(
-      <span key={"${i}--empty"} className="text-gray-500">
-        &#9733;
-      </span>
-    );
-  }
-
-  return <div>{starIcons}</div>;
+  const filled = Math.round(rating);
+  return (
+    <span aria-hidden="true">
+      {[1, 2, 3, 4, 5].map(star => (
+        <span
+          key={star}
+          className={star <= filled ? "text-yellow-500" : "text-gray-300"}>
+          &#9733;
+        </span>
+      ))}
+    </span>
+  );
 }

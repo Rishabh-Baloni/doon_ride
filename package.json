@@ -9,14 +9,12 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@mapbox/polyline": "^1.2.1",
     "@react-google-maps/api": "^2.20.5",
     "@supabase/supabase-js": "^2.47.10",
-    "next": "15.1.11",
+    "next": "^15.5.31",
     "react": "^19.0.0",
     "react-cool-onclickoutside": "^1.7.0",
-    "react-dom": "^19.0.0",
-    "use-places-autocomplete": "^4.0.1"
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "postcss": "^8",

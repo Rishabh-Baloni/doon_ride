@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Doon Ride
 
-## Getting Started
+A ride-request app for Dehradun. Pick a start and destination, see the driving
+route on Google Maps, and view the drivers near your pick-up point with their
+distance and arrival time.
 
-First, run the development server:
+Live: https://doon-ride.vercel.app
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Built with Next.js, Tailwind CSS, the Google Maps JavaScript API, and Supabase
+(Postgres with PostGIS).
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Set up
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+1. Install the packages: `npm install`
+2. Create a Supabase project, then run [`supabase/schema.sql`](supabase/schema.sql)
+   in its SQL Editor. It creates the tables and functions and adds demo drivers.
+3. In Google Cloud, turn on billing and enable **Maps JavaScript API**,
+   **Places API (New)** and **Directions API** for your key. If you only have the
+   older **Places API**, enable **Geocoding API** as well.
+4. Create `.env.local`:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+   ```
+   NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=...
+   NEXT_PUBLIC_SUPABASE_URL=...
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+   ```
 
-## Learn More
+5. Start it with `npm run dev` and open http://localhost:3000
 
-To learn more about Next.js, take a look at the following resources:
+The Google key is visible in the browser, so limit it to your own website
+addresses in Google Cloud.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Checking the database
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Supabase pauses free projects that aren't used. `/api/health` reads from the
+database and answers `{"database":"connected"}`, or `"unreachable"` if it's down.
 
-## Deploy on Vercel
+## Not built yet
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Booking or contacting a driver
+- Login. Until then, anyone can open a trip by its number.
+- Real drivers. The ones in `schema.sql` are made up.

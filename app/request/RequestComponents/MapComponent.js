@@ -1,128 +1,65 @@
 "use client";
-import React, {useEffect, useState, useRef} from "react";
+import React, {useEffect, useRef, useState} from "react";
+import {GoogleMap, MarkerF, DirectionsRenderer} from "@react-google-maps/api";
+import Notice from "@/app/RootComponents/Notice";
 import {
-  GoogleMap,
-  useJsApiLoader,
-  MarkerF,
-  DirectionsRenderer,
-} from "@react-google-maps/api";
+  DEHRADUN_CENTER,
+  MAP_OPTIONS,
+  MAP_STYLE,
+  getDrivingRoute,
+} from "@/lib/googleMaps";
 
-export default function MapComponent(props) {
-  const containerStyle = {
-    width: "100%",
-    height: "90vh",
-  };
-
-  const options = {
-    mapId: "c8cd0216ebb4151e",
-    mapTypeControl: false,
-    zoomControl: false,
-    fullscreenControl: false,
-    clickableIcons: false,
-    scrollwheel: true,
-    streetViewControl: false,
-  };
-
-  const center = {
-    lat: 30.324296963966447,
-    lng: 78.04179036296128,
-  };
-
-  const {isLoaded} = useJsApiLoader({
-    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,
-  });
-
+export default function MapComponent({origin, destination}) {
   const mapRef = useRef(null);
+  const [route, setRoute] = useState(null);
+  const [routeFailed, setRouteFailed] = useState(false);
 
-  const [isInfoWindowOpen, setIsInfoWindowOpen] = useState(false);
+  useEffect(() => {
+    if (origin) mapRef.current?.panTo(origin);
+  }, [origin]);
 
-  function panToUserOrigin() {
-    const newPosition = {
-      lat: props.searchOriginLatitude,
-      lng: props.searchOriginLongitude,
+  useEffect(() => {
+    setRoute(null);
+    setRouteFailed(false);
+    if (!origin || !destination) return;
+
+    let cancelled = false;
+    getDrivingRoute(origin, destination)
+      .then(result => !cancelled && setRoute(result))
+      .catch(error => {
+        console.error(error);
+        if (!cancelled) setRouteFailed(true);
+      });
+    return () => {
+      cancelled = true;
     };
-    const map = mapRef.current;
-    map.panTo(newPosition);
-  }
+  }, [origin, destination]);
 
-  useEffect(() => {
-    if (
-      props.searchOriginLatitude !== null &&
-      props.searchOriginLongitude !== null
-    ) {
-      panToUserOrigin();
-    }
-  }, [props.searchOriginLatitude, props.searchOriginLongitude]);
-
-  const [directionsData, setDirectionsData] = useState(null);
-
-  useEffect(() => {
-    if (
-      props.searchOriginLatitude !== null &&
-      props.searchOriginLongitude !== null &&
-      props.searchDestinationLatitude !== null &&
-      props.searchDestinationLongitude
-    ) {
-      const requestOrigin = {
-        lat: props.searchOriginLatitude,
-        lng: props.searchOriginLongitude,
-      };
-      const requestDestination = {
-        lat: props.searchDestinationLatitude,
-        lng: props.searchDestinationLongitude,
-      };
-      const directionService = new window.google.maps.DirectionsService();
-      directionService.route(
-        {
-          origin: requestOrigin,
-          destination: requestDestination,
-          travelMode: window.google.maps.TravelMode.DRIVING,
-        },
-        result => {
-          console.log(result);
-          setDirectionsData(result);
-        }
-      );
-    }
-  }, [
-    props.searchOriginLatitude,
-    props.searchOriginLongitude,
-    props.searchDestinationLatitude,
-    props.searchDestinationLongitude,
-  ]);
-
-  return isLoaded ? (
-    <div className="relative">
+  return (
+    <div className="flex flex-col gap-3">
+      {routeFailed && (
+        <Notice>
+          Couldn&apos;t draw the route on the map. You can still submit.
+        </Notice>
+      )}
       <GoogleMap
-        mapContainerStyle={containerStyle}
-        options={options}
-        center={center}
+        mapContainerStyle={MAP_STYLE}
+        options={MAP_OPTIONS}
+        center={DEHRADUN_CENTER}
         zoom={13}
-        onClick={() => setIsInfoWindowOpen(false)}
-        onLoad={map => (mapRef.current = map)}>
-        {props.searchOriginLatitude !== null &&
-          props.searchOriginLongitude !== null && (
-            <MarkerF
-              position={{
-                lat: props.searchOriginLatitude,
-                lng: props.searchOriginLongitude,
-              }}
-            />
-          )}
-
-        {directionsData && (
+        onLoad={map => {
+          mapRef.current = map;
+        }}>
+        {/* The drawn route has its own markers */}
+        {!route && origin && <MarkerF position={origin} />}
+        {!route && destination && <MarkerF position={destination} />}
+        {route && (
           <DirectionsRenderer
-            directions={directionsData}
-            options={{
-              polylineOptions: {strokeColor: "red", strokeWeight: 4},
-            }}
+            directions={route}
+            options={{polylineOptions: {strokeColor: "red", strokeWeight: 4}}}
           />
         )}
       </GoogleMap>
-    </div>
-  ) : (
-    <div className="w-full h-full flex justify-center items-center text-xl font-semibold text-gray-500">
-      Loading map...
     </div>
   );
 }
